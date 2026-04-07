@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>算 24 點 - 專業版</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; text-align: center; background-color: #e9ecef; padding: 20px; }
+        .card-container { display: flex; justify-content: center; gap: 15px; margin: 30px 0; }
+        .card {
+            width: 70px; height: 100px; background: white; border-radius: 10px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 2rem; font-weight: bold; border: 2px solid #495057;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1); color: #212529;
+        }
+        #userInput { 
+            padding: 15px; font-size: 1.2rem; width: 80%; max-width: 400px; 
+            border-radius: 8px; border: 2px solid #ced4da; margin-bottom: 20px;
+            text-align: center; background: white;
+        }
+        .keypad { 
+            display: grid; grid-template-columns: repeat(4, 1fr); 
+            gap: 10px; max-width: 400px; margin: 0 auto 20px; 
+        }
+        .key { 
+            padding: 15px; font-size: 1.1rem; cursor: pointer; background: #fff; 
+            border: 1px solid #adb5bd; border-radius: 5px; font-weight: bold;
+        }
+        .key:active { background: #dee2e6; }
+        .op-key { background: #f8f9fa; color: #007bff; }
+        
+        .main-btn { padding: 12px 24px; font-size: 1rem; cursor: pointer; border: none; border-radius: 5px; margin: 5px; color: white; transition: 0.2s; }
+        .btn-submit { background: #28a745; }
+        .btn-reset { background: #007bff; }
+        .btn-no-ans { background: #dc3545; }
+        .main-btn:hover { opacity: 0.9; }
+
+        #message { margin-top: 20px; font-weight: bold; min-height: 24px; font-size: 1.1rem; }
+    </style>
+</head>
+<body>
+
+    <h1>算 24 點</h1>
+    
+    <div class="card-container" id="cardBox"></div>
+
+    <input type="text" id="userInput" readonly placeholder="請點選下方按鈕輸入">
+
+    <div class="keypad" id="keypad">
+        <button class="key op-key" onclick="appendInput('+')">+</button>
+        <button class="key op-key" onclick="appendInput('-')">-</button>
+        <button class="key op-key" onclick="appendInput('*')">*</button>
+        <button class="key op-key" onclick="appendInput('/')">/</button>
+        <button class="key op-key" onclick="appendInput('(')">(</button>
+        <button class="key op-key" onclick="appendInput(')')">)</button>
+        <button class="key" onclick="backspace()" style="color: #666;">←</button>
+        <button class="key" onclick="clearInput()" style="color: #666;">C</button>
+    </div>
+
+    <div>
+        <button class="main-btn btn-submit" onclick="checkAnswer()">提交答案</button>
+        <button class="main-btn btn-no-ans" onclick="verifyNoSolution()">無解</button>
+        <button class="main-btn btn-reset" onclick="initGame()">換一組牌</button>
+    </div>
+
+    <div id="message"></div>
+
+    <script>
+        let currentNumbers = [];
+
+        function initGame() {
+            currentNumbers = [];
+            const cardBox = document.getElementById('cardBox');
+            const keypad = document.getElementById('keypad');
+            document.getElementById('userInput').value = '';
+            document.getElementById('message').innerText = '';
+            
+            // 清除舊的數字鍵
+            const oldNumKeys = document.querySelectorAll('.num-key');
+            oldNumKeys.forEach(k => k.remove());
+
+            cardBox.innerHTML = '';
+            for (let i = 0; i < 4; i++) {
+                let num = Math.floor(Math.random() * 10) + 1;
+                currentNumbers.push(num);
+                
+                // 顯示牌面
+                let cardDiv = document.createElement('div');
+                cardDiv.className = 'card';
+                cardDiv.innerText = num;
+                cardBox.appendChild(cardDiv);
+
+                // 生成對應數字按鈕
+                let btn = document.createElement('button');
+                btn.className = 'key num-key';
+                btn.innerText = num;
+                btn.onclick = () => appendInput(num);
+                keypad.prepend(btn);
+            }
+        }
+
+        function appendInput(val) {
+            document.getElementById('userInput').value += val;
+        }
+
+        function clearInput() {
+            document.getElementById('userInput').value = '';
+        }
+
+        function backspace() {
+            let val = document.getElementById('userInput').value;
+            document.getElementById('userInput').value = val.slice(0, -1);
+        }
+
+        // 核心邏輯：遞迴檢查是否有解
+        function hasSolution(nums) {
+            if (nums.length === 1) {
+                return Math.abs(nums[0] - 24) < 0.0001;
+            }
+            for (let i = 0; i < nums.length; i++) {
+                for (let j = 0; j < nums.length; j++) {
+                    if (i === j) continue;
+                    let nextNums = [];
+                    for (let k = 0; k < nums.length; k++) {
+                        if (k !== i && k !== j) nextNums.push(nums[k]);
+                    }
+                    const combinations = [
+                        nums[i] + nums[j],
+                        nums[i] - nums[j],
+                        nums[i] * nums[j]
+                    ];
+                    if (nums[j] !== 0) combinations.push(nums[i] / nums[j]);
+
+                    for (let res of combinations) {
+                        nextNums.push(res);
+                        if (hasSolution(nextNums)) return true;
+                        nextNums.pop();
+                    }
+                }
+            }
+            return false;
+        }
+
+        function verifyNoSolution() {
+            const message = document.getElementById('message');
+            const solvable = hasSolution([...currentNumbers]);
+            
+            if (!solvable) {
+                message.style.color = 'green';
+                message.innerText = "正確！這組牌確實無解。";
+            } else {
+                message.style.color = 'red';
+                message.innerText = "錯了！這組牌是有解的，再挑戰看看！";
+            }
+        }
+
+        function checkAnswer() {
+            const input = document.getElementById('userInput').value;
+            const message = document.getElementById('message');
+            
+            // 驗證數字完整性
+            let inputNums = input.match(/\d+/g);
+            if (!inputNums || inputNums.length !== 4) {
+                message.style.color = 'red';
+                message.innerText = "必須使用全部 4 個數字！";
+                return;
+            }
+
+            let sortedInput = inputNums.map(Number).sort((a,b) => a-b);
+            let sortedTarget = [...currentNumbers].sort((a,b) => a-b);
+            
+            if (JSON.stringify(sortedInput) !== JSON.stringify(sortedTarget)) {
+                message.style.color = 'red';
+                message.innerText = "數字使用錯誤！";
+                return;
+            }
+
+            try {
+                let result = eval(input);
+                if (Math.abs(result - 24) < 0.0001) {
+                    message.style.color = 'green';
+                    message.innerText = "恭喜！正確答案！🎉";
+                } else {
+                    message.style.color = 'orange';
+                    message.innerText = `結果是 ${result}，不是 24 喔。`;
+                }
+            } catch (e) {
+                message.style.color = 'red';
+                message.innerText = "算式有誤，請檢查括號或運算符號。";
+            }
+        }
+
+        initGame();
+    </script>
+</body>
+</html>
